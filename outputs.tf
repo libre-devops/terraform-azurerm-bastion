@@ -3,6 +3,11 @@ output "bastion_hosts" {
   value       = azurerm_bastion_host.this
 }
 
+output "dns_names" {
+  description = "Map of bastion name to the bastion DNS name."
+  value       = { for k, b in azurerm_bastion_host.this : k => b.dns_name }
+}
+
 output "ids" {
   description = "Map of bastion name to resource id."
   value       = { for k, b in azurerm_bastion_host.this : k => b.id }
@@ -16,11 +21,6 @@ output "ids_zipmap" {
 output "names" {
   description = "Map of bastion name to name (convenience passthrough)."
   value       = { for k, b in azurerm_bastion_host.this : k => b.name }
-}
-
-output "dns_names" {
-  description = "Map of bastion name to the bastion DNS name."
-  value       = { for k, b in azurerm_bastion_host.this : k => b.dns_name }
 }
 
 output "private_only" {

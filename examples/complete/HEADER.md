@@ -15,8 +15,9 @@
 # Complete example
 
 The full surface of the module: the free Developer default alongside a Standard host exercising the
-paid surface (a dedicated AzureBastionSubnet, scale units, zones, the feature toggles, and the public
-IP passed in from the public-ip module, which is where public IPs live). Azure allows one bastion per
+paid surface (a dedicated AzureBastionSubnet, scale units, zones, the feature toggles, longer create
+and delete timeouts, and the public IP passed in from the public-ip module, which is where public IPs
+live). Azure allows one bastion per
 virtual network, so each host gets its own vnet. Premium session recording is exercised in the mocked
 tests; a Premium host adds nothing to the example but cost. Run it with `just e2e complete`, which
 applies the stack then always destroys it.

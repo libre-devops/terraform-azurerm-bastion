@@ -10,6 +10,8 @@ locals {
 # Bastion hosts. Developer (the default) attaches straight to a virtual network: no
 # AzureBastionSubnet, no public IP, no scale units, free. The paid SKUs take an ip_configuration
 # whose public_ip_address_id comes from the public-ip module (this module never creates public IPs).
+# Every argument and block of azurerm_bastion_host is exposed. Timeouts are null unless the caller
+# sets them, so the provider's own defaults apply.
 resource "azurerm_bastion_host" "this" {
   for_each = var.bastion_hosts
 
@@ -40,6 +42,13 @@ resource "azurerm_bastion_host" "this" {
     }
   }
 
+  timeouts {
+    create = each.value.timeouts.create
+    read   = each.value.timeouts.read
+    update = each.value.timeouts.update
+    delete = each.value.timeouts.delete
+  }
+
   lifecycle {
     precondition {
       condition     = each.value.sku != "Developer" || each.value.virtual_network_id != null
@@ -53,27 +62,32 @@ resource "azurerm_bastion_host" "this" {
       condition     = contains(["Premium", "Developer"], each.value.sku) || try(each.value.ip_configuration.public_ip_address_id, null) != null
       error_message = "Bastion \"${each.key}\": public_ip_address_id is required for the ${each.value.sku} SKU (only Premium supports private-only)."
     }
+    # As azurerm 5.15.0 checks: Basic and Developer always run 2 scale units, so only more needs
+    # Standard or Premium.
     precondition {
-      condition     = each.value.scale_units == null || local.standard_plus[each.key]
-      error_message = "Bastion \"${each.key}\": scale_units is only configurable on Standard or Premium."
+      condition     = coalesce(each.value.scale_units, 2) <= 2 || local.standard_plus[each.key]
+      error_message = "Bastion \"${each.key}\": scale_units above 2 needs the Standard or Premium SKU (Basic and Developer always run 2)."
     }
+    # As azurerm 5.15.0 checks: only turning a feature on needs Standard or Premium; false is allowed
+    # on every SKU.
     precondition {
-      condition = local.standard_plus[each.key] || alltrue([
-        each.value.file_copy_enabled == null,
-        each.value.ip_connect_enabled == null,
-        each.value.kerberos_enabled == null,
-        each.value.shareable_link_enabled == null,
-        each.value.tunneling_enabled == null,
+      condition = local.standard_plus[each.key] || !anytrue([
+        coalesce(each.value.file_copy_enabled, false),
+        coalesce(each.value.ip_connect_enabled, false),
+        coalesce(each.value.kerberos_enabled, false),
+        coalesce(each.value.shareable_link_enabled, false),
+        coalesce(each.value.tunneling_enabled, false),
       ])
-      error_message = "Bastion \"${each.key}\": file_copy, ip_connect, kerberos, shareable_link, and tunneling need the Standard or Premium SKU."
+      error_message = "Bastion \"${each.key}\": file_copy, ip_connect, kerberos, shareable_link, and tunneling need the Standard or Premium SKU to be enabled."
     }
     precondition {
-      condition     = each.value.session_recording_enabled == null || each.value.sku == "Premium"
-      error_message = "Bastion \"${each.key}\": session_recording_enabled needs the Premium SKU."
+      condition     = !coalesce(each.value.session_recording_enabled, false) || each.value.sku == "Premium"
+      error_message = "Bastion \"${each.key}\": session_recording_enabled needs the Premium SKU to be enabled."
     }
+    # Azure supports zones on Basic, Standard and Premium, not on the shared Developer pool.
     precondition {
-      condition     = each.value.zones == null || local.standard_plus[each.key]
-      error_message = "Bastion \"${each.key}\": zones are only supported on Standard or Premium."
+      condition     = length(coalesce(each.value.zones, [])) == 0 || each.value.sku != "Developer"
+      error_message = "Bastion \"${each.key}\": zones need the Basic, Standard, or Premium SKU (the Developer SKU has none)."
     }
   }
 }

@@ -15,8 +15,9 @@
 # Complete example
 
 The full surface of the module: the free Developer default alongside a Standard host exercising the
-paid surface (a dedicated AzureBastionSubnet, scale units, zones, the feature toggles, and the public
-IP passed in from the public-ip module, which is where public IPs live). Azure allows one bastion per
+paid surface (a dedicated AzureBastionSubnet, scale units, zones, the feature toggles, longer create
+and delete timeouts, and the public IP passed in from the public-ip module, which is where public IPs
+live). Azure allows one bastion per
 virtual network, so each host gets its own vnet. Premium session recording is exercised in the mocked
 tests; a Premium host adds nothing to the example but cost. Run it with `just e2e complete`, which
 applies the stack then always destroys it.
@@ -50,14 +51,14 @@ module "tags" {
 
 module "rg" {
   source  = "libre-devops/rg/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
 
 module "network_developer" {
   source  = "libre-devops/network/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -73,7 +74,7 @@ module "network_developer" {
 # The Standard host needs the dedicated AzureBastionSubnet (/26 or larger).
 module "network_standard" {
   source  = "libre-devops/network/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -90,7 +91,7 @@ module "network_standard" {
 # accepts them as inputs.
 module "public_ip" {
   source  = "libre-devops/public-ip/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -103,8 +104,9 @@ module "public_ip" {
 }
 
 # Complete call: the free Developer default alongside a Standard host exercising the paid surface
-# (scale units, zones, features, and the public IP as an input). Premium session recording is
-# exercised in the mocked tests; a Premium host adds nothing else to the example but cost.
+# (scale units, zones, features, the public IP as an input, and longer create and delete timeouts).
+# Premium session recording is exercised in the mocked tests; a Premium host adds nothing else to the
+# example but cost.
 module "bastion" {
   source = "../../"
 
@@ -130,6 +132,7 @@ module "bastion" {
       tunneling_enabled  = true
       ip_connect_enabled = true
       kerberos_enabled   = false
+      timeouts           = { create = "45m", delete = "45m" }
     }
   }
 }
@@ -138,9 +141,9 @@ module "bastion" {
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
@@ -149,12 +152,12 @@ No providers.
 ## Modules
 
 | Name | Source | Version |
-|------|--------|---------|
+| ---- | ------ | ------- |
 | <a name="module_bastion"></a> [bastion](#module\_bastion) | ../../ | n/a |
-| <a name="module_network_developer"></a> [network\_developer](#module\_network\_developer) | libre-devops/network/azurerm | ~> 4.0 |
-| <a name="module_network_standard"></a> [network\_standard](#module\_network\_standard) | libre-devops/network/azurerm | ~> 4.0 |
-| <a name="module_public_ip"></a> [public\_ip](#module\_public\_ip) | libre-devops/public-ip/azurerm | ~> 4.0 |
-| <a name="module_rg"></a> [rg](#module\_rg) | libre-devops/rg/azurerm | ~> 4.0 |
+| <a name="module_network_developer"></a> [network\_developer](#module\_network\_developer) | libre-devops/network/azurerm | ~> 5.0 |
+| <a name="module_network_standard"></a> [network\_standard](#module\_network\_standard) | libre-devops/network/azurerm | ~> 5.0 |
+| <a name="module_public_ip"></a> [public\_ip](#module\_public\_ip) | libre-devops/public-ip/azurerm | ~> 5.0 |
+| <a name="module_rg"></a> [rg](#module\_rg) | libre-devops/rg/azurerm | ~> 5.0 |
 | <a name="module_tags"></a> [tags](#module\_tags) | libre-devops/tags/azurerm | ~> 4.0 |
 
 ## Resources
@@ -164,7 +167,7 @@ No resources.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_deployed_branch"></a> [deployed\_branch](#input\_deployed\_branch) | Git branch the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_branch. | `string` | `""` | no |
 | <a name="input_deployed_repo"></a> [deployed\_repo](#input\_deployed\_repo) | Repository URL the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_repo. | `string` | `""` | no |
 | <a name="input_loc"></a> [loc](#input\_loc) | Outfix: short Azure region code used in resource names (for example uks). | `string` | `"uks"` | no |
@@ -174,7 +177,7 @@ No resources.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_dns_names"></a> [dns\_names](#output\_dns\_names) | Map of bastion name to DNS name. |
 | <a name="output_ids"></a> [ids](#output\_ids) | Map of bastion name to resource id. |
 | <a name="output_ids_zipmap"></a> [ids\_zipmap](#output\_ids\_zipmap) | Map of bastion name to { name, id }. |

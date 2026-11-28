@@ -21,14 +21,14 @@ module "tags" {
 
 module "rg" {
   source  = "libre-devops/rg/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
 
 module "network_developer" {
   source  = "libre-devops/network/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -44,7 +44,7 @@ module "network_developer" {
 # The Standard host needs the dedicated AzureBastionSubnet (/26 or larger).
 module "network_standard" {
   source  = "libre-devops/network/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -61,7 +61,7 @@ module "network_standard" {
 # accepts them as inputs.
 module "public_ip" {
   source  = "libre-devops/public-ip/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -74,8 +74,9 @@ module "public_ip" {
 }
 
 # Complete call: the free Developer default alongside a Standard host exercising the paid surface
-# (scale units, zones, features, and the public IP as an input). Premium session recording is
-# exercised in the mocked tests; a Premium host adds nothing else to the example but cost.
+# (scale units, zones, features, the public IP as an input, and longer create and delete timeouts).
+# Premium session recording is exercised in the mocked tests; a Premium host adds nothing else to the
+# example but cost.
 module "bastion" {
   source = "../../"
 
@@ -101,6 +102,7 @@ module "bastion" {
       tunneling_enabled  = true
       ip_connect_enabled = true
       kerberos_enabled   = false
+      timeouts           = { create = "45m", delete = "45m" }
     }
   }
 }

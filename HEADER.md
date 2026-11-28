@@ -33,17 +33,24 @@ fastest way to get secure VM access going.
 
 Scaling up is per host: `sku = "Basic" | "Standard" | "Premium"` with an `ip_configuration` (the
 dedicated AzureBastionSubnet at /26 or larger, plus a `public_ip_address_id` that comes from the
-`public-ip` module: this module never creates public IPs, it only accepts them as inputs). Standard
-adds `scale_units`, zones, and the feature toggles (file copy, IP connect, Kerberos, shareable links,
-tunneling); Premium adds session recording and may omit the public IP for a private-only bastion.
-Every SKU/feature mismatch fails the plan with a specific message rather than at the API.
+`public-ip` module: this module never creates public IPs, it only accepts them as inputs). Basic adds
+zones; Standard adds more than 2 `scale_units` and the feature toggles (file copy, IP connect,
+Kerberos, shareable links, tunneling); Premium adds session recording and may omit the public IP for
+a private-only bastion. Turning on a feature the SKU lacks fails the plan with a specific message
+rather than at the API; setting one to `false` is allowed on any SKU, as azurerm allows it.
+
+Every argument and block of `azurerm_bastion_host` can be set through an input; nothing is left out.
+
+**Timeouts:** each host takes an optional `timeouts` object (`create`, `read`, `update`, `delete`,
+for example `"45m"`). Every key is optional with no default, so the provider's own default applies
+unless you set one.
 
 ## Usage
 
 ```hcl
 module "bastion" {
   source  = "libre-devops/bastion/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -63,18 +70,42 @@ module "bastion" {
         public_ip_address_id = module.public_ip.public_ip_ids["pip-bas-ldo-uks-prd-001"]
       }
       tunneling_enabled = true
+      timeouts          = { create = "45m" }
     }
   }
 }
 ```
+
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 removed and renamed nothing on
+`azurerm_bastion_host`, so no input changes: a 4.x call works unchanged. The calling stack's provider
+block should register what it needs, since azurerm 5 registers no resource providers by default:
+
+```hcl
+provider "azurerm" {
+  features {}
+
+  resource_providers_to_register = [
+    "Microsoft.Network",
+  ]
+}
+```
+
+What is new or looser:
+
+- Each host takes an optional `timeouts` object, unset by default.
+- The SKU checks now match azurerm 5.15.0 and Azure, which 4.x was stricter than: the feature
+  toggles may be set to `false` on any SKU, `scale_units = 2` is allowed on Basic, and `zones` are
+  allowed on Basic. 4.x failed the plan on each of these.
 
 ## Examples
 
 - [`examples/minimal`](./examples/minimal) - a Developer bastion attached to a vnet: the one-attribute
   path.
 - [`examples/complete`](./examples/complete) - a Developer host alongside a Standard host with scale
-  units, zones, the feature toggles, and the public IP passed in from the public-ip module (one
-  bastion per vnet, so each gets its own). Premium session recording is exercised in the mocked
+  units, zones, the feature toggles, timeouts, and the public IP passed in from the public-ip module
+  (one bastion per vnet, so each gets its own). Premium session recording is exercised in the mocked
   tests; a Premium host adds nothing to the example but cost.
 
 ## Developing
@@ -86,7 +117,8 @@ just with `brew install just`, or `uv tool add rust-just` then `uv run just <rec
 
 Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update LibreDevOpsHelpers from
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
-`just plan`, `just apply`, `just destroy`, `just e2e`, `just test`, and `just docs` (the
+`just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
+`just apply`, `just destroy`, `just e2e`, `just test`, and `just docs` (the
 plan/apply/destroy recipes mirror the action, including the storage firewall dance; `just e2e`
 applies an example then always destroys it, defaulting to `minimal`, so nothing is left running).
 Releasing is also `just`:
